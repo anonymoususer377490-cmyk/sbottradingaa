@@ -1,0 +1,55 @@
+name: Qullamaggie Breakout Scanner
+
+on:
+  schedule:
+    # Every 30 minutes, Monday through Friday, strictly 14:30-21:00 UTC (09:30-16:00 EST).
+    # Three cron entries avoid extra runs at 14:00 UTC and 21:30 UTC.
+    # Note: During US Daylight Saving Time (EDT), NYSE regular hours shift to 13:30-20:00 UTC.
+    - cron: "30 14 * * 1-5"
+    - cron: "0,30 15-20 * * 1-5"
+    - cron: "0 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print matching breakouts without posting to Discord"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qullamaggie-breakout-scanner
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Run Breakout Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir yfinance pandas requests
+
+      - name: Run scanner
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "${DRY_RUN}" = "true" ]; then
+            python scanner.py --dry-run
+          else
+            python scanner.py
+          fi
